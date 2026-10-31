@@ -1,7 +1,5 @@
 package com.project.postllmservice.dto.request;
 
-import java.time.LocalDateTime;
-
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,5 +14,4 @@ public class UpdatePostRequestDTO {
     @NotBlank(message = "게시글 제목을 입력해주세요.")
     private String postName;
     private String postContent;
-    private LocalDateTime updatedAt;
 }

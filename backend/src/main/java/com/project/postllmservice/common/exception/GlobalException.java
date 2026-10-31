@@ -23,6 +23,8 @@ public class GlobalException {
                     .get(0) // 첫 번째 오류 선택
                     .getDefaultMessage(); //검증 어노테이션에 설정한 메세지 가져오기
 
+        log.info("입력값 검증 실패: message={}", message);
+
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, message, null));
     }
 
@@ -31,6 +33,12 @@ public class GlobalException {
 
         ErrorCode errorCode = exception.getErrorCode();
 
+        if (errorCode.getStatus().is5xxServerError()) {
+            log.error("서버 오류: code={}", errorCode.getCode(), exception);
+        } else {
+            log.info("업무 처리 실패: code={}, message={}", errorCode.getCode(), exception.getMessage());
+        }
+
         ApiResponse<Void> response = new ApiResponse<Void>(false, exception.getMessage(), null);
 
         return ResponseEntity.status(errorCode.getStatus()).body(response);
@@ -38,7 +46,7 @@ public class GlobalException {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception exception) {
-        log.warn("서버 내부 오류 발생", exception);
+        log.error("서버 내부 오류 발생", exception);
 
         ApiResponse<Void> response = new ApiResponse<Void>(false, "서버 내부 오류가 발생했습니다.", null);
 

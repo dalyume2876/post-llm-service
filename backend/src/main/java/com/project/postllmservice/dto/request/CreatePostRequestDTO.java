@@ -1,6 +1,7 @@
 package com.project.postllmservice.dto.request;
 
 import com.project.postllmservice.entity.Post;
+import com.project.postllmservice.entity.User;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -19,11 +20,11 @@ public class CreatePostRequestDTO {
     private String postName;
     private String postContent;
     
-    public Post toEntity(Long userId) {
+    public Post toEntity(User user) {
         return Post.builder()
             .postName(postName)
             .postContent(postContent)
-            .userId(userId)
+            .user(user)
             .build();
     }
 }

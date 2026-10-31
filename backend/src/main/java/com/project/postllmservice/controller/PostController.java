@@ -27,10 +27,10 @@ import lombok.RequiredArgsConstructor;
 public class PostController {
     private final PostService postService;
 
-    @GetMapping("/test-error")
-    public void testError() {
-        throw new RuntimeException("테스트용 서버 오류");
-    }
+    // @GetMapping("/test-error")
+    // public void testError() {
+    //     throw new RuntimeException("테스트용 서버 오류");
+    // }
 
     @GetMapping("post/{id}")
     public ResponseEntity<ApiResponse<PostDetailResponseDTO>> detailPost(@PathVariable("id") Long id) {

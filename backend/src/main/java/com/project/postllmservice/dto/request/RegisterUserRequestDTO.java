@@ -30,7 +30,7 @@ public class RegisterUserRequestDTO {
 
     private String profile;
 
-    public User toEntity() {
+    public User toEntity(String password) {
         return User.builder()
             .userId(userId)
             .password(password)

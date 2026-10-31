@@ -1,9 +1,7 @@
 package com.project.postllmservice.dto.response;
 
-import java.time.LocalDateTime;
-
+import com.project.postllmservice.common.util.MyDateUtil;
 import com.project.postllmservice.entity.Post;
-import com.project.postllmservice.entity.User;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,22 +14,23 @@ import lombok.NoArgsConstructor;
 public class PostDetailResponseDTO {
     private String postName;
     private String postContent;
-    private LocalDateTime uploadedAt;
-    private LocalDateTime updatedAt;
+    private String uploadedAt;
+    private String updatedAt;
 
     private Long userId;
     private String nickname;
     private String profile;
     
-    public static PostDetailResponseDTO from(Post post, User user) {
+    public static PostDetailResponseDTO from(Post post) {
         return PostDetailResponseDTO.builder()
             .postName(post.getPostName())
             .postContent(post.getPostContent())
-            .uploadedAt(post.getUploadedAt())
-            .updatedAt(post.getUpdatedAt())
-            .userId(post.getId())
-            .nickname(user.getNickname())
-            .profile(user.getProfile())
+            .uploadedAt(MyDateUtil.timestampFormat(post.getUploadedAt()))
+            .updatedAt(MyDateUtil.timestampFormat(post.getUpdatedAt()))
+            .userId(post.getUser().getId())
+            .nickname(post.getUser().getNickname())
+            .profile(post.getUser().getProfile())
             .build();
     }
+    
 }
