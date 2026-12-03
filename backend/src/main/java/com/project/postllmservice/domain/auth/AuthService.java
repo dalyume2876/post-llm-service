@@ -1,0 +1,60 @@
+package com.project.postllmservice.domain.auth;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.project.postllmservice.domain.auth.dto.AuthRequest;
+import com.project.postllmservice.domain.auth.dto.AuthResponse;
+import com.project.postllmservice.domain.user.User;
+import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.global.exception.BusinessException;
+import com.project.postllmservice.global.exception.ErrorCode;
+import com.project.postllmservice.global.security.jwt.JwtTokenProvider;
+
+import lombok.RequiredArgsConstructor;
+
+@Service 
+@Transactional (readOnly = true)
+@RequiredArgsConstructor 
+public class AuthService {
+
+    private final PasswordEncoder passwordEncoder;
+    private final UserJpaRepository userJpaRepository;
+    // PasswordEncoder 빈을 호출
+    private final JwtTokenProvider jwtTokenProvider;
+
+    @Transactional (rollbackFor = Exception.class)
+    public void signUp(AuthRequest.SignUpDTO requestDTO) {
+        
+        String encodedPassword = passwordEncoder.encode(requestDTO.password());
+
+        // UserId 검사.
+        userJpaRepository.findByUserId(requestDTO.userId()).ifPresent(u -> {
+            throw new BusinessException(ErrorCode.DUPLICATE_USER_ID);
+        });
+
+        // 이메일 검사
+        userJpaRepository.findByEmail(requestDTO.email()).ifPresent(u -> {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        });      
+        
+        User user = requestDTO.toEntity(encodedPassword);
+
+        userJpaRepository.save(user);
+    }
+
+    public AuthResponse.LoginDTO loginUser(AuthRequest.LoginDTO requestDTO) {
+        // id검사
+        User user = userJpaRepository.findByUserId(requestDTO.userId()).orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+
+        if (!passwordEncoder.matches(
+            requestDTO.password(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        }
+
+        String token = jwtTokenProvider.createAccessToken(user.getId());
+
+        return new AuthResponse.LoginDTO(token);
+    }
+}

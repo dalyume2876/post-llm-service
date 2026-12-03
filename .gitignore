@@ -43,3 +43,8 @@ Thumbs.db
 # DB
 # =========================
 db/
+
+# Local agent skills
+/.agents/skills/
+
+docs\superpowers\plans
