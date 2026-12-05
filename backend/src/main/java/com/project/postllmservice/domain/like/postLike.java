@@ -1,10 +1,8 @@
 package com.project.postllmservice.domain.like;
 
 import com.project.postllmservice.domain.post.Post;
-
 import com.project.postllmservice.domain.user.User;
 
-import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -17,7 +15,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor 
 @AllArgsConstructor 
 @Data @Builder 
-@Entity 
 @Table(name = "post_like")
 public class postLike {
     @ManyToOne(fetch = FetchType.LAZY)

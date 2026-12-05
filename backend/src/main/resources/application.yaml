@@ -4,4 +4,4 @@ spring:
       - "optional:file:./.env[.properties]"
       - "optional:file:./backend/.env[.properties]"
   profiles:
-    active: dev
+    active: h2

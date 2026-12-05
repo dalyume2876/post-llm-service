@@ -1,7 +1,11 @@
 package com.project.postllmservice.domain.post;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -14,14 +18,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.project.postllmservice.domain.post.dto.PostRequest;
+import com.project.postllmservice.domain.user.User;
+import com.project.postllmservice.domain.user.UserJpaRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.global.util.MyDateUtil;
-import com.project.postllmservice.domain.post.dto.PostRequest;
-import com.project.postllmservice.domain.post.Post;
-import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.post.PostJpaRepository;
-import com.project.postllmservice.domain.user.UserJpaRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
@@ -60,13 +62,30 @@ class PostServiceTest {
     }
 
     @Test
-    void createAssociatesAuthorReference() {
-        when(users.getReferenceById(1L)).thenReturn(author);
-        service.addPost(new PostRequest.CreateDTO("new", "body"));
+    void createAssociatesRequestedAuthorAndReturnsSavedPost() {
+        when(users.findById(7L)).thenReturn(Optional.of(author));
+        when(posts.save(any(Post.class))).thenAnswer(invocation -> {
+            Post savedPost = invocation.getArgument(0);
+            savedPost.setId(43L);
+            return savedPost;
+        });
+
+        var response = service.addPost(7L, new PostRequest.CreateDTO("new", "body"));
+
         ArgumentCaptor<Post> saved = ArgumentCaptor.forClass(Post.class);
         verify(posts).save(saved.capture());
         assertThat(saved.getValue().getUser()).isSameAs(author);
         assertThat(saved.getValue().getPostName()).isEqualTo("new");
+        assertThat(response.id()).isEqualTo(43L);
+        assertThat(response.postName()).isEqualTo("new");
+    }
+
+    @Test
+    void createRejectsMissingAuthorWithoutSaving() {
+        assertThatThrownBy(() -> service.addPost(99L, new PostRequest.CreateDTO("new", "body")))
+            .isInstanceOfSatisfying(BusinessException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
+        verify(posts, never()).save(any());
     }
 
     @Test

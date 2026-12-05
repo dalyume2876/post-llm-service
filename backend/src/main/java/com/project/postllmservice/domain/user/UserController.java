@@ -9,10 +9,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.project.postllmservice.global.response.ApiResponse;
 import com.project.postllmservice.domain.user.dto.UserRequest;
 import com.project.postllmservice.domain.user.dto.UserResponse;
-import com.project.postllmservice.domain.user.UserService;
+import com.project.postllmservice.global.response.ApiResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,8 +24,8 @@ public class UserController {
 
     private final UserService userService;
 
-    @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse.DetailDTO>> getUserById(@PathVariable Long id) {
+    @GetMapping("/users/{id}")
+    public ResponseEntity<ApiResponse<UserResponse.DetailDTO>> getUserById(@PathVariable("id") Long id) {
 
         UserResponse.DetailDTO user = userService.getUserById(id);
 
@@ -45,7 +44,7 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/users/{id}")
     public ResponseEntity<Void> deleteUser(
         @PathVariable Long id) {
             userService.deleteUser(id);

@@ -25,7 +25,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
 
     @Transactional (rollbackFor = Exception.class)
-    public void signUp(AuthRequest.SignUpDTO requestDTO) {
+    public AuthResponse.SignUpResponseDTO signUp(AuthRequest.SignUpDTO requestDTO) {
         
         String encodedPassword = passwordEncoder.encode(requestDTO.password());
 
@@ -41,7 +41,12 @@ public class AuthService {
         
         User user = requestDTO.toEntity(encodedPassword);
 
-        userJpaRepository.save(user);
+        User savedUser = userJpaRepository.save(user);
+
+        return new AuthResponse.SignUpResponseDTO(
+                savedUser.getUserId(),
+                savedUser.getNickname()
+        );
     }
 
     public AuthResponse.LoginDTO loginUser(AuthRequest.LoginDTO requestDTO) {

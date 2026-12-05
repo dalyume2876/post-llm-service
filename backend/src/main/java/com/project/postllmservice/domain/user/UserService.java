@@ -4,15 +4,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.project.postllmservice.domain.user.dto.UserRequest;
+import com.project.postllmservice.domain.user.dto.UserResponse;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
-import com.project.postllmservice.domain.auth.dto.AuthRequest;
-import com.project.postllmservice.domain.user.dto.UserRequest;
-import com.project.postllmservice.domain.auth.dto.AuthResponse;
-import com.project.postllmservice.domain.user.dto.UserResponse;
-import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.user.UserJpaRepository;
-import com.project.postllmservice.global.security.jwt.JwtTokenProvider;
 
 import lombok.RequiredArgsConstructor;
 

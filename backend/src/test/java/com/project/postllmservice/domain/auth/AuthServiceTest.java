@@ -51,7 +51,9 @@ class AuthServiceTest {
     @DisplayName("회원가입은 요청 정보를 유지하고 비밀번호를 BCrypt로 해싱해 저장한다")
     void signUpStoresHashedPasswordAndProfile() {
         var request = signUpRequest();
-        service.signUp(request);
+        when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.signUp(request);
 
         var captured = ArgumentCaptor.forClass(User.class);
         verify(users).save(captured.capture());
@@ -63,6 +65,8 @@ class AuthServiceTest {
         assertThat(saved.getProfile()).isEqualTo(request.profile());
         assertThat(saved.getPassword()).isNotEqualTo(request.password());
         assertThat(passwords.matches(request.password(), saved.getPassword())).isTrue();
+        assertThat(response.userId()).isEqualTo(saved.getUserId());
+        assertThat(response.nickname()).isEqualTo(saved.getNickname());
         verifyNoInteractions(tokens);
     }
 
@@ -115,6 +119,7 @@ class AuthServiceTest {
     @Test
     @DisplayName("가입에서 저장한 BCrypt 해시로 로그인할 수 있다")
     void registeredPasswordCanBeUsedToLogIn() {
+        when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         service.signUp(signUpRequest());
         var captured = ArgumentCaptor.forClass(User.class);
         verify(users).save(captured.capture());

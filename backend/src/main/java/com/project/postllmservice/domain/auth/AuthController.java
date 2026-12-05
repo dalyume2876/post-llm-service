@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.project.postllmservice.domain.auth.dto.AuthRequest;
 import com.project.postllmservice.domain.auth.dto.AuthResponse;
-import com.project.postllmservice.domain.auth.AuthService;
 import com.project.postllmservice.global.response.ApiResponse;
 
 import jakarta.validation.Valid;
@@ -24,10 +23,10 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/sign-up")
-    public ResponseEntity<ApiResponse<Void>> signUp(@RequestBody @Valid AuthRequest.SignUpDTO dto) {   
-        authService.signUp(dto);
+    public ResponseEntity<ApiResponse<AuthResponse.SignUpResponseDTO>> signUp(@RequestBody @Valid AuthRequest.SignUpDTO dto) {
+        AuthResponse.SignUpResponseDTO signUpResponseDTO = authService.signUp(dto);
 
-        ApiResponse<Void> response = new ApiResponse<>(true, "회원가입 성공", null);
+        ApiResponse<AuthResponse.SignUpResponseDTO> response = new ApiResponse<>(true, "회원가입 성공", signUpResponseDTO);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

@@ -2,17 +2,16 @@ package com.project.postllmservice.domain.post;
 
 import java.util.List;
 
+import com.project.postllmservice.domain.auth.dto.AuthRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.project.postllmservice.global.exception.BusinessException;
-import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.domain.post.dto.PostRequest;
 import com.project.postllmservice.domain.post.dto.PostResponse;
-import com.project.postllmservice.domain.post.Post;
 import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.post.PostJpaRepository;
 import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.global.exception.BusinessException;
+import com.project.postllmservice.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,7 +22,6 @@ public class PostService {
 
     private final PostJpaRepository postJpaRepository;
     private final UserJpaRepository userJpaRepository;
-    private Long tempUserId = 1L; // TODO 회원가입 구현이 안되었기에, 임시로 사용
 
     public PostResponse.DetailDTO detailPost(Long id) {
         Post post = postJpaRepository.findByIdJoinUser(id)
@@ -39,13 +37,16 @@ public class PostService {
         return postList.stream().map(PostResponse.ListDTO::new).toList();
     }
 
-    // TODO 시큐리티 제작 후 id받기
     @Transactional(rollbackFor = Exception.class)
-    public void addPost(PostRequest.CreateDTO requestDto) {
-        User user = userJpaRepository.getReferenceById(tempUserId);
+    public PostResponse.CreateDTO addPost(Long userId, PostRequest.CreateDTO requestDto) {
+        User user = userJpaRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         Post post = requestDto.toEntity(user);
+        Post savedPost = postJpaRepository.save(post);
 
-        postJpaRepository.save(post);
+        return new PostResponse.CreateDTO(
+                savedPost.getId(),
+                savedPost.getPostName()
+        );
     }
 
     @Transactional(rollbackFor = Exception.class)

@@ -6,6 +6,8 @@ import com.project.postllmservice.global.util.MyDateUtil;
 public final class PostResponse {
     private PostResponse() {}
 
+    public record CreateDTO(Long id, String postName) {}
+
     public record DetailDTO(
         String postName, String postContent, String uploadedAt, String updatedAt,
         Long userId, String nickname, String profile

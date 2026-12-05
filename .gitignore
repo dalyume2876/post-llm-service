@@ -43,6 +43,9 @@ Thumbs.db
 # DB
 # =========================
 db/
+!/backend/src/main/resources/db/
+/backend/src/main/resources/db/*
+!/backend/src/main/resources/db/data.db
 
 # Local agent skills
 /.agents/skills/
