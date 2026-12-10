@@ -20,7 +20,11 @@ public class SecurityConfig {
 
     @Bean // 반환한 객체를 스프링 컨테이너에 등록
     // SecurityFilterChain : 접근 제어설정. 회원가입, 게시글 조회는 비로그인에서도 허용 나머지는 인증을 요구함.
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ApiAuthenticationEntryPoint apiAuthenticationEntryPoint,
+            ApiAccessDeniedHandler apiAccessDeniedHandler
+    ) throws Exception{
         // csrf : 사용자가 로그인한 상태를 악용해, 사용자가 의도하지 않은 요청을 보내도록 만드는 공격
         // 그걸 보완하는게 http.csrf의 역할임. 
         http.csrf(csrf -> csrf.disable())
@@ -35,7 +39,12 @@ public class SecurityConfig {
                     .requestMatchers("/admin/**").hasRole("ADMIN") //ADMIN인 role만 접속 가능
                 .anyRequest().authenticated()
         )
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(apiAuthenticationEntryPoint)
+                        .accessDeniedHandler(apiAccessDeniedHandler))
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint(apiAuthenticationEntryPoint)
+                        .accessDeniedHandler(apiAccessDeniedHandler)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
 
         return http.build();
