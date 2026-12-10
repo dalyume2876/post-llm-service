@@ -51,13 +51,13 @@ class DtoContractTest {
     void recordsPreserveRequestValidation() {
         assertThat(invalidFields(new AuthRequest.LoginDTO(" ", "")))
             .containsExactlyInAnyOrder("userId", "password");
-        assertThat(invalidFields(new AuthRequest.SignUpDTO("", "weak", "", "bad", null)))
+        assertThat(invalidFields(new AuthRequest.SignUpDTO("", "weak", "", "bad", null, "123456")))
             .containsExactlyInAnyOrder("userId", "password", "nickname", "email");
         assertThat(invalidFields(new UserRequest.UpdateDTO("", "bad", "weak", null)))
             .containsExactlyInAnyOrder("nickname", "email", "password");
         assertThat(invalidFields(new PostRequest.CreateDTO("x".repeat(51), null))).containsExactly("postName");
         assertThat(invalidFields(new PostRequest.UpdateDTO("", null))).containsExactly("postName");
-        assertThat(invalidFields(new AuthRequest.SignUpDTO("tester", "Pass123!", "name", "test@example.com", null))).isEmpty();
+        assertThat(invalidFields(new AuthRequest.SignUpDTO("tester", "Pass123!", "name", "test@example.com", null, "000042"))).isEmpty();
     }
 
     @Test

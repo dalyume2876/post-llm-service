@@ -65,9 +65,13 @@ public class PostController {
     }
 
     @PutMapping("post/{id}")
-    public ResponseEntity<ApiResponse<PostResponse.DetailDTO>> updatePost(@PathVariable Long id,
-            @RequestBody @Valid PostRequest.UpdateDTO reqDTO) {
-        PostResponse.DetailDTO post = postService.updatePost(id, reqDTO);
+    public ResponseEntity<ApiResponse<PostResponse.DetailDTO>> updatePost(
+            @PathVariable("id") Long id,
+            @RequestBody @Valid PostRequest.UpdateDTO reqDTO,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        Long requesterId = Long.valueOf(jwt.getSubject());
+        PostResponse.DetailDTO post = postService.updatePost(id, requesterId, reqDTO);
 
         ApiResponse<PostResponse.DetailDTO> response = new ApiResponse<PostResponse.DetailDTO>(true, "게시글 수정 완료", post);
 
@@ -75,8 +79,13 @@ public class PostController {
     }
 
     @DeleteMapping("post/{id}")
-    public ResponseEntity<Void> deletePost(@PathVariable Long id) {
-        postService.deletePost(id);
+    public ResponseEntity<Void> deletePost(
+            @PathVariable("id") Long id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        Long requesterId = Long.valueOf(jwt.getSubject());
+        postService.deletePost(id, requesterId);
+
         return ResponseEntity.noContent().build();
     }
 }

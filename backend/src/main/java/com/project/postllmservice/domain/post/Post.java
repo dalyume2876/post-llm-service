@@ -5,18 +5,10 @@ import com.project.postllmservice.domain.user.User;
 
 import java.sql.Timestamp;
 
+import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -46,6 +38,15 @@ public class Post {
 
     @UpdateTimestamp 
     private Timestamp updatedAt;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PostStatus postStatus = PostStatus.PUBLISHED;
+
+    public void markDeleted() {
+        this.postStatus = PostStatus.DELETED;
+    }
 
     public void update(String postName, String postContent) {
         this.postName = postName;

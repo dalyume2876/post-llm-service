@@ -20,15 +20,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.project.postllmservice.domain.post.dto.PostRequest;
 import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.global.util.MyDateUtil;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
-    @Mock PostJpaRepository posts;
-    @Mock UserJpaRepository users;
+    @Mock
+    PostRepository posts;
+    @Mock
+    UserRepository users;
     PostService service;
     User author;
     Post post;
@@ -44,7 +46,7 @@ class PostServiceTest {
 
     @Test
     void detailMapsAuthorIdAndDistinctCreationTime() {
-        when(posts.findByIdJoinUser(42L)).thenReturn(Optional.of(post));
+        when(posts.findByIdAndStatusJoinUser(42L, PostStatus.PUBLISHED)).thenReturn(Optional.of(post));
         var response = service.detailPost(42L);
         assertThat(response.userId()).isEqualTo(7L);
         assertThat(response.uploadedAt()).isEqualTo(MyDateUtil.timestampFormat(post.getUploadedAt()));
@@ -53,7 +55,7 @@ class PostServiceTest {
 
     @Test
     void listMapsAuthorAndReturnsEmptyListWhenNoPosts() {
-        when(posts.findAllPostsJoinUser()).thenReturn(List.of(post)).thenReturn(List.of());
+        when(posts.findAllByStatusJoinUser(PostStatus.PUBLISHED)).thenReturn(List.of(post)).thenReturn(List.of());
         assertThat(service.findAllPosts()).singleElement().satisfies(response -> {
             assertThat(response.nickname()).isEqualTo("author");
             assertThat(response.postName()).isEqualTo("title");
@@ -90,8 +92,8 @@ class PostServiceTest {
 
     @Test
     void updateChangesContentAndPreservesAuthorAndCreationTime() {
-        when(posts.findByIdJoinUser(42L)).thenReturn(Optional.of(post));
-        service.updatePost(42L, new PostRequest.UpdateDTO("changed", "edited"));
+        when(posts.findForUpdateByIdAndPostStatus(42L, PostStatus.PUBLISHED)).thenReturn(Optional.of(post));
+        service.updatePost(42L, 7L, new PostRequest.UpdateDTO("changed", "edited"));
         assertThat(post.getPostName()).isEqualTo("changed");
         assertThat(post.getPostContent()).isEqualTo("edited");
         assertThat(post.getUser()).isSameAs(author);
@@ -99,22 +101,37 @@ class PostServiceTest {
     }
 
     @Test
-    void deleteRemovesLoadedPost() {
-        when(posts.findByIdJoinUser(42L)).thenReturn(Optional.of(post));
-        service.deletePost(42L);
-        verify(posts).delete(post);
+    void deleteMarksPostAsDeleted() {
+        when(posts.findForUpdateByIdAndPostStatus(42L, PostStatus.PUBLISHED)).thenReturn(Optional.of(post));
+        service.deletePost(42L, 7L);
+        assertThat(post.getPostStatus()).isEqualTo(PostStatus.DELETED);
+        verify(posts, never()).delete(any());
+    }
+
+    @Test
+    void anotherMemberCannotUpdateOrDeleteThePost() {
+        when(posts.findForUpdateByIdAndPostStatus(42L, PostStatus.PUBLISHED)).thenReturn(Optional.of(post));
+        assertDenied(() -> service.updatePost(42L, 8L, new PostRequest.UpdateDTO("changed", "edited")));
+        assertDenied(() -> service.deletePost(42L, 8L));
+        assertThat(post.getPostName()).isEqualTo("title");
+        assertThat(post.getPostStatus()).isEqualTo(PostStatus.PUBLISHED);
     }
 
     @Test
     void missingPostReturnsBusinessErrorForReadUpdateAndDelete() {
         assertMissing(() -> service.detailPost(99L));
-        assertMissing(() -> service.updatePost(99L, new PostRequest.UpdateDTO(null, null)));
-        assertMissing(() -> service.deletePost(99L));
+        assertMissing(() -> service.updatePost(99L, 7L, new PostRequest.UpdateDTO(null, null)));
+        assertMissing(() -> service.deletePost(99L, 7L));
         verify(posts, never()).delete(any());
     }
 
     private void assertMissing(Runnable action) {
         assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,
             exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.POST_NOT_FOUND));
+    }
+
+    private void assertDenied(Runnable action) {
+        assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,
+            exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.POST_ACCESS_DENIED));
     }
 }

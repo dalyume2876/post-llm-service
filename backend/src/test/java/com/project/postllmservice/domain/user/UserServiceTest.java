@@ -19,7 +19,8 @@ import com.project.postllmservice.domain.user.dto.UserRequest;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
-    @Mock UserJpaRepository repository;
+    @Mock
+    UserRepository repository;
     final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
     UserService service;
 
