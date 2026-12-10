@@ -72,7 +72,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
 
-        String token = jwtTokenProvider.createAccessToken(user.getId());
+        String token = jwtTokenProvider.createAccessToken(user.getId(), user.getUserRole());
 
         return new AuthResponse.LoginDTO(token);
     }

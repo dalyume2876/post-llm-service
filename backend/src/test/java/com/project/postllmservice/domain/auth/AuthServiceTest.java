@@ -19,6 +19,7 @@ import com.project.postllmservice.domain.auth.dto.AuthRequest;
 import com.project.postllmservice.domain.auth.email.EmailVerificationService;
 import com.project.postllmservice.domain.user.User;
 import com.project.postllmservice.domain.user.UserRepository;
+import com.project.postllmservice.domain.user.UserRole;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.global.security.jwt.JwtTokenProvider;
@@ -104,13 +105,15 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("로그인 성공 시 회원 PK로 토큰 발급을 요청하고 반환한다")
+    @DisplayName("로그인 성공 시 회원 PK와 저장된 역할로 토큰을 발급한다")
     void loginReturnsTokenForDatabaseId() {
-        when(users.findByUserId("tester")).thenReturn(Optional.of(existingUser()));
-        when(tokens.createAccessToken(7L)).thenReturn("access-token");
+        User admin = existingUser();
+        admin.setUserRole(UserRole.ADMIN);
+        when(users.findByUserId("tester")).thenReturn(Optional.of(admin));
+        when(tokens.createAccessToken(7L, UserRole.ADMIN)).thenReturn("access-token");
         var response = service.loginUser(new AuthRequest.LoginDTO("tester", "Pass123!"));
         assertThat(response.accessToken()).isEqualTo("access-token");
-        verify(tokens).createAccessToken(7L);
+        verify(tokens).createAccessToken(7L, UserRole.ADMIN);
         verify(users, never()).save(any());
     }
 
@@ -141,9 +144,10 @@ class AuthServiceTest {
         var captured = ArgumentCaptor.forClass(User.class);
         verify(users).save(captured.capture());
         User registered = captured.getValue();
+        assertThat(registered.getUserRole()).isEqualTo(UserRole.USER);
         registered.setId(23L);
         when(users.findByUserId("tester")).thenReturn(Optional.of(registered));
-        when(tokens.createAccessToken(23L)).thenReturn("registered-user-token");
+        when(tokens.createAccessToken(23L, UserRole.USER)).thenReturn("registered-user-token");
 
         var response = service.loginUser(new AuthRequest.LoginDTO("tester", "Pass123!"));
 

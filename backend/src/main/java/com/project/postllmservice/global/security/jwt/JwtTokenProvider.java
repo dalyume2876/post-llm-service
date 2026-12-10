@@ -3,6 +3,7 @@ package com.project.postllmservice.global.security.jwt;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
+import com.project.postllmservice.domain.user.UserRole;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -17,11 +18,12 @@ import lombok.RequiredArgsConstructor;
 public class JwtTokenProvider {
     private final JwtEncoder jwtEncoder;
 
-    public String createAccessToken(Long userId) {
+    public String createAccessToken(Long userId, UserRole role) {
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(userId.toString()) // jwt에 사용자 pk 저장
+                .claim("role", role.name())
                 .issuedAt(now)
                 .expiresAt(now.plus(1, ChronoUnit.HOURS)) //발급 1시간 후 만료
                 .build();

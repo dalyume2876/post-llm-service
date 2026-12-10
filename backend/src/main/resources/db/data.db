@@ -1,10 +1,10 @@
 -- H2 demo accounts. Shared demo password is DemoPass123!
-INSERT INTO user (user_id, password, nickname, email, profile) VALUES
-    ('demo_alex', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Alex', 'alex@example.test', 'Backend demo user'),
-    ('demo_sam', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Sam', 'sam@example.test', NULL),
-    ('demo_jin', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Jin', 'jin@example.test', NULL);
+INSERT INTO user (user_id, password, nickname, email, profile, user_role) VALUES
+    ('demo_alex', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Alex', 'alex@example.test', 'Backend demo user', 'USER'),
+    ('demo_sam', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Sam', 'sam@example.test', NULL, 'USER'),
+    ('demo_jin', '$2a$10$yJt1TT5prj5jCbLy.khkBOZ0RflLUr9cre5VYa1/yDk3oNCQmbvU2', 'Jin', 'jin@example.test', NULL, 'USER');
 
-INSERT INTO post (post_name, post_content, user_id, uploaded_at, updated_at) VALUES
-    ('Welcome', 'This is the first demo post.', (SELECT id FROM user WHERE user_id = 'demo_alex'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('Development notes', 'A post for checking the list and detail views.', (SELECT id FROM user WHERE user_id = 'demo_sam'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('Community introduction', 'Say hello to the other members.', (SELECT id FROM user WHERE user_id = 'demo_jin'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+INSERT INTO post (post_name, post_content, user_id, uploaded_at, updated_at, post_status) VALUES
+    ('Welcome', 'This is the first demo post.', (SELECT id FROM user WHERE user_id = 'demo_alex'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'PUBLISHED'),
+    ('Development notes', 'A post for checking the list and detail views.', (SELECT id FROM user WHERE user_id = 'demo_sam'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'PUBLISHED'),
+    ('Community introduction', 'Say hello to the other members.', (SELECT id FROM user WHERE user_id = 'demo_jin'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'PUBLISHED');

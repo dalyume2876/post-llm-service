@@ -1,11 +1,6 @@
 package com.project.postllmservice.domain.user;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -34,6 +29,11 @@ public class User {
     private String email;
 
     private String profile;
+
+    @Builder.Default //
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UserRole userRole = UserRole.USER;
 
     public void update(String nickname, String email, String password, String profile) {
         this.nickname = nickname;
