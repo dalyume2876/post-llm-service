@@ -16,16 +16,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.project.postllmservice.domain.auth.dto.AuthRequest;
+import com.project.postllmservice.domain.auth.email.EmailVerificationService;
 import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.global.security.jwt.JwtTokenProvider;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
-    @Mock private UserJpaRepository users;
+    @Mock private UserRepository users;
     @Mock private JwtTokenProvider tokens;
+    @Mock private EmailVerificationService emailVerification;
 
     // Real BCrypt; no database connection or real JWT issuance in these unit tests.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -33,12 +35,12 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(passwords, users, tokens);
+        service = new AuthService(passwords, users, tokens, emailVerification);
     }
 
     private AuthRequest.SignUpDTO signUpRequest() {
         return new AuthRequest.SignUpDTO(
-            "tester", "Pass123!", "nickname", "test@example.com", "profile");
+            "tester", "Pass123!", "nickname", "test@example.com", "profile", "123456");
     }
 
     private User existingUser() {
@@ -51,12 +53,15 @@ class AuthServiceTest {
     @DisplayName("회원가입은 요청 정보를 유지하고 비밀번호를 BCrypt로 해싱해 저장한다")
     void signUpStoresHashedPasswordAndProfile() {
         var request = signUpRequest();
+        when(emailVerification.verifyAndConsume(request.email(), request.verificationCode())).thenReturn(true);
         when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service.signUp(request);
 
         var captured = ArgumentCaptor.forClass(User.class);
-        verify(users).save(captured.capture());
+        var signupOrder = inOrder(emailVerification, users);
+        signupOrder.verify(emailVerification).verifyAndConsume(request.email(), request.verificationCode());
+        signupOrder.verify(users).save(captured.capture());
         User saved = captured.getValue();
         assertThat(saved.getId()).isNull();
         assertThat(saved.getUserId()).isEqualTo(request.userId());
@@ -68,6 +73,16 @@ class AuthServiceTest {
         assertThat(response.userId()).isEqualTo(saved.getUserId());
         assertThat(response.nickname()).isEqualTo(saved.getNickname());
         verifyNoInteractions(tokens);
+    }
+
+    @Test
+    void signUpRejectsInvalidVerificationWithoutSaving() {
+        var request = signUpRequest();
+        doThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION))
+                .when(emailVerification).verifyAndConsume(request.email(), request.verificationCode());
+
+        assertError(() -> service.signUp(request), ErrorCode.INVALID_EMAIL_VERIFICATION);
+        verify(users, never()).save(any());
     }
 
     @Test
@@ -119,8 +134,10 @@ class AuthServiceTest {
     @Test
     @DisplayName("가입에서 저장한 BCrypt 해시로 로그인할 수 있다")
     void registeredPasswordCanBeUsedToLogIn() {
+        var request = signUpRequest();
+        when(emailVerification.verifyAndConsume(request.email(), request.verificationCode())).thenReturn(true);
         when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        service.signUp(signUpRequest());
+        service.signUp(request);
         var captured = ArgumentCaptor.forClass(User.class);
         verify(users).save(captured.capture());
         User registered = captured.getValue();

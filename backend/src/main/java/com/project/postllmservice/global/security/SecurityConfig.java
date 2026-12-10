@@ -29,7 +29,7 @@ public class SecurityConfig {
             .httpBasic(basic -> basic.disable())
             
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/sign-up", "/sign-in").permitAll()
+                .requestMatchers(HttpMethod.POST, "/sign-up", "/sign-in", "/auth/email-verifications").permitAll()
                 .requestMatchers(HttpMethod.GET, "/post", "/post/**").permitAll()
                 .anyRequest().authenticated()
         )

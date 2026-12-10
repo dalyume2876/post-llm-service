@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.project.postllmservice.domain.post.dto.PostRequest;
 import com.project.postllmservice.domain.post.dto.PostResponse;
 import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 
@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class PostService {
 
     private final PostJpaRepository postJpaRepository;
-    private final UserJpaRepository userJpaRepository;
+    private final UserRepository userRepository;
 
     public PostResponse.DetailDTO detailPost(Long id) {
         Post post = postJpaRepository.findByIdJoinUser(id)
@@ -39,7 +39,7 @@ public class PostService {
 
     @Transactional(rollbackFor = Exception.class)
     public PostResponse.CreateDTO addPost(Long userId, PostRequest.CreateDTO requestDto) {
-        User user = userJpaRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        User user = userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         Post post = requestDto.toEntity(user);
         Post savedPost = postJpaRepository.save(post);
 

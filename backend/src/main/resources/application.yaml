@@ -1,7 +1,26 @@
 spring:
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${EMAIL_ADDRESS}
+    password: ${SMTP_APP_PASSWORD}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
   config:
     import:
       - "optional:file:./.env[.properties]"
       - "optional:file:./backend/.env[.properties]"
   profiles:
     active: h2
+
+
+app:
+  email-verification:
+    ttl-minutes: 5
+    secret: ${EMAIL_VERIFICATION_SECRET}
+    from: ${EMAIL_ADDRESS}

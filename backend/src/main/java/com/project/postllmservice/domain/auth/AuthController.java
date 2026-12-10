@@ -1,5 +1,7 @@
 package com.project.postllmservice.domain.auth;
 
+import com.project.postllmservice.domain.auth.email.EmailVerificationMailer;
+import com.project.postllmservice.domain.auth.email.EmailVerificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +23,8 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final AuthService authService;
+    private final EmailVerificationService emailVerificationService;
+    private final EmailVerificationMailer emailVerificationMailer;
 
     @PostMapping("/sign-up")
     public ResponseEntity<ApiResponse<AuthResponse.SignUpResponseDTO>> signUp(@RequestBody @Valid AuthRequest.SignUpDTO dto) {
@@ -47,5 +51,19 @@ public class AuthController {
         @AuthenticationPrincipal Jwt jwt 
     ) {
         return ResponseEntity.ok(new ApiResponse<>(true, "인증 성공", jwt.getSubject()));
+    }
+
+    @PostMapping("/auth/email-verifications")
+    public ResponseEntity<ApiResponse<Void>> requestEmailVerification (
+            @Valid @RequestBody AuthRequest.EmailVerificationDTO request
+    ) {
+        String email = request.email();
+
+        String code = emailVerificationService.issueCode(email);
+        emailVerificationMailer.sendCode(email, code);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(true, "인증코드 발송 완료", null)
+        );
     }
 }

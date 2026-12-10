@@ -15,11 +15,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor 
 @Transactional(readOnly = true)
 public class UserService {
-    private final UserJpaRepository userJpaRepository;
+    private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder; //SecurityConfig에서 등록한 
 
     private User findUserOrThrow(Long id) {
-        return userJpaRepository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        return userRepository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
     }
 
     public UserResponse.DetailDTO getUserById(Long id) {
@@ -32,7 +32,7 @@ public class UserService {
         User user = findUserOrThrow(id);
 
         // 이메일 검사. 바꿀 계정의 id와 이메일이 등록된 id가 같으면 중복처리를 배제함.
-        userJpaRepository.findByEmail(requestDTO.email()).ifPresent(u -> {
+        userRepository.findByEmail(requestDTO.email()).ifPresent(u -> {
             if (!u.getId().equals(id)) {
                 throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
             }
@@ -41,10 +41,12 @@ public class UserService {
         // passwordEncoder로 비밀번호 해싱처리
         String encodedPassword = passwordEncoder.encode(requestDTO.password());
         
-        user.update(requestDTO.nickname(), 
+        user.update(
+                requestDTO.nickname(),
                 requestDTO.email(),
                 encodedPassword,
-                requestDTO.profile());
+                requestDTO.profile()
+        );
 
         return getUserById(id);
     }
@@ -53,7 +55,7 @@ public class UserService {
     public void deleteUser(Long id) {
         User user = findUserOrThrow(id);
 
-        userJpaRepository.delete(user);
+        userRepository.delete(user);
     }
 
 }

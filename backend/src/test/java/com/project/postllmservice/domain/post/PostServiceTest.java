@@ -20,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.project.postllmservice.domain.post.dto.PostRequest;
 import com.project.postllmservice.domain.user.User;
-import com.project.postllmservice.domain.user.UserJpaRepository;
+import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 import com.project.postllmservice.global.util.MyDateUtil;
@@ -28,7 +28,7 @@ import com.project.postllmservice.global.util.MyDateUtil;
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
     @Mock PostJpaRepository posts;
-    @Mock UserJpaRepository users;
+    @Mock UserRepository users;
     PostService service;
     User author;
     Post post;
