@@ -5,6 +5,10 @@ function App() {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [accessToken, setAccessToken] = useState('')
+  const [authMessage, setAuthMessage] = useState('')
+  const [isCheckingAuth, setIsCheckingAuth] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   async function handleSendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,8 +77,161 @@ function App() {
     }
   }
 
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+
+    setAuthMessage('로그인 중이에요.')
+
+    try {
+      const response = await fetch('/api/sign-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: String(form.get('userId') ?? ''),
+          password: String(form.get('password') ?? ''),
+        }),
+      })
+
+      if (!response.ok) {
+        setAuthMessage('로그인에 실패했어요.')
+        return
+      }
+
+      const result: { data: { accessToken: string } } = await response.json()
+      setAccessToken(result.data.accessToken)
+      setAuthMessage('로그인했어요.')
+    } catch {
+      setAuthMessage('서버에 연결할 수 없어요.')
+    }
+  }
+
+  async function refreshAccessToken(): Promise<string | null> {
+    const csrfResponse = await fetch('/api/auth/csrf')
+    if (!csrfResponse.ok) {
+      return null
+    }
+
+    const csrf: { headerName: string; token: string } = await csrfResponse.json()
+    const refreshResponse = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { [csrf.headerName]: csrf.token },
+    })
+
+    if (!refreshResponse.ok) {
+      return null
+    }
+
+    const result: { data: { accessToken: string } } = await refreshResponse.json()
+    return result.data.accessToken
+  }
+
+  async function handleCheckAuth() {
+    setIsCheckingAuth(true)
+
+    try {
+      let response = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+
+      if (response.status === 401) {
+        const newAccessToken = await refreshAccessToken()
+
+        if (!newAccessToken) {
+          setAccessToken('')
+          setAuthMessage('인증을 갱신하지 못했어요. 다시 로그인해 주세요.')
+          return
+        }
+
+        setAccessToken(newAccessToken)
+        response = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${newAccessToken}` },
+        })
+      }
+
+      if (!response.ok) {
+        setAuthMessage(`인증 확인에 실패했어요. (${response.status})`)
+        return
+      }
+
+      const result: { data: string } = await response.json()
+      setAuthMessage(`인증 성공. 사용자 ID ${result.data}`)
+    } catch {
+      setAuthMessage('서버에 연결할 수 없어요.')
+    } finally {
+      setIsCheckingAuth(false)
+    }
+  }
+
+  async function handleLogout() {
+    setIsLoggingOut(true)
+    setAuthMessage('로그아웃 중이에요.')
+
+    try {
+      const csrfResponse = await fetch('/api/auth/csrf')
+      if (!csrfResponse.ok) {
+        setAuthMessage('로그아웃 요청을 준비하지 못했어요.')
+        return
+      }
+
+      const csrf: { headerName: string; token: string } = await csrfResponse.json()
+
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { [csrf.headerName]: csrf.token },
+      })
+
+      if (!response.ok) {
+        setAuthMessage(`로그아웃에 실패했어요. (${response.status})`)
+        return
+      }
+
+      setAccessToken('')
+      setAuthMessage('로그아웃했어요.')
+    } catch {
+      setAuthMessage('서버에 연결할 수 없어요.')
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
+
   return (
     <main>
+      <section>
+        <h2>로그인</h2>
+
+        <form onSubmit={handleLogin}>
+          <label>
+            아이디
+            <input name="userId" autoComplete="username" required />
+          </label>
+          <label>
+            비밀번호
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <button type="submit">로그인</button>
+        </form>
+
+        <button type="button" onClick={handleCheckAuth} disabled={!accessToken || isCheckingAuth}>
+          내 인증 확인
+        </button>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={!accessToken || isCheckingAuth || isLoggingOut}
+        >
+          {isLoggingOut ? '로그아웃 중…' : '로그아웃'}
+        </button>
+
+        <p role="status">{authMessage}</p>
+      </section>
+
       <h1>이메일 인증</h1>
 
       <form onSubmit={handleSendCode}>
