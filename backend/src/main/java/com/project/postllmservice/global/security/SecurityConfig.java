@@ -11,9 +11,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 @Configuration //Spring 설정 클래스임을 선언
-@EnableWebSecurity 
+@EnableWebSecurity
 public class SecurityConfig {
     // SecurityConfig의 역할
     // URL 접근권한, 보안설정
@@ -24,21 +28,35 @@ public class SecurityConfig {
             HttpSecurity http,
             ApiAuthenticationEntryPoint apiAuthenticationEntryPoint,
             ApiAccessDeniedHandler apiAccessDeniedHandler
-    ) throws Exception{
+    ) throws Exception {
+        RequestMatcher refreshPost = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/auth/refresh");
+
+        RequestMatcher logoutPost = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/auth/logout");
+
+        RequestMatcher cookieAuthPost = new OrRequestMatcher(refreshPost, logoutPost);
+
         // csrf : 사용자가 로그인한 상태를 악용해, 사용자가 의도하지 않은 요청을 보내도록 만드는 공격
         // 그걸 보완하는게 http.csrf의 역할임. 
-        http.csrf(csrf -> csrf.disable())
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        http.csrf(
+                        csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository())
+                                .requireCsrfProtectionMatcher(cookieAuthPost))
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-            .formLogin(form -> form.disable())
-            .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
 
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/sign-up", "/sign-in", "/auth/email-verifications").permitAll()
-                .requestMatchers(HttpMethod.GET, "/post", "/post/**").permitAll()
-                    .requestMatchers("/admin/**").hasRole("ADMIN") //ADMIN인 role만 접속 가능
-                .anyRequest().authenticated()
-        )
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(cookieAuthPost).permitAll()
+                        // 액세스 JWT가 만료된 상태에서도 CSRF 토큰을 받을 수 있게 한다.
+                        .requestMatchers(HttpMethod.GET, "/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/sign-up", "/sign-in", "/auth/email-verifications").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/post", "/post/**").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN") //ADMIN인 role만 접속 가능
+                        .anyRequest().authenticated()
+                )
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(apiAuthenticationEntryPoint)
                         .accessDeniedHandler(apiAccessDeniedHandler))
@@ -63,7 +81,7 @@ public class SecurityConfig {
         return jwtAuthenticationConverter;
     }
 
-    @Bean 
+    @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }

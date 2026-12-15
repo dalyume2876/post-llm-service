@@ -2,20 +2,36 @@ package com.project.postllmservice.domain.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 
 import com.project.postllmservice.domain.auth.dto.AuthRequest;
 import com.project.postllmservice.domain.auth.email.EmailVerificationService;
+import com.project.postllmservice.domain.auth.refresh.RefreshTokenRepository;
 import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.global.exception.BusinessException;
 import com.project.postllmservice.global.exception.ErrorCode;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("h2")
 class EmailSignUpIntegrationTest {
 
@@ -23,6 +39,8 @@ class EmailSignUpIntegrationTest {
     @Autowired private EmailVerificationService emailVerification;
     @Autowired private UserRepository users;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MockMvc mvc;
+    @Autowired private RefreshTokenRepository refreshTokens;
 
     @Test
     void incorrectAttemptsPersistAndBlockTheCorrectCodeAfterFiveFailures() {
@@ -54,7 +72,7 @@ class EmailSignUpIntegrationTest {
     }
 
     @Test
-    void validCodeIsConsumedAndTheNewMemberCanLogIn() {
+    void validCodeIsConsumedAndTheNewMemberCanLogIn() throws Exception {
         String email = "valid-signup@example.test";
         String userId = "valid-signup";
         String code = emailVerification.issueCode(email);
@@ -63,8 +81,41 @@ class EmailSignUpIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select count(*) from email_verification where email = ? and consume_at is not null",
                 Long.class, email)).isEqualTo(1L);
-        assertThat(authService.loginUser(new AuthRequest.LoginDTO(userId, "Pass123!")).accessToken())
-                .isNotBlank();
+        Instant beforeLogin = Instant.now();
+        var response = mvc.perform(post("/sign-in").secure(true)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":"valid-signup","password":"Pass123!"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotHaveJsonPath())
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true))
+                .andExpect(cookie().sameSite("refresh_token", "Lax"))
+                .andExpect(cookie().path("refresh_token", "/"))
+                .andReturn().getResponse();
+        Instant afterLogin = Instant.now();
+
+        var refreshCookie = response.getCookie("refresh_token");
+        assertThat(refreshCookie).isNotNull();
+        String rawToken = refreshCookie.getValue();
+        assertThat(Base64.getUrlDecoder().decode(rawToken)).hasSize(32);
+        Duration ttl = Duration.ofDays(7);
+        assertThat(refreshCookie.getMaxAge()).isBetween(
+                (int) ttl.minus(Duration.between(beforeLogin, afterLogin)).getSeconds(),
+                (int) ttl.getSeconds());
+        assertThat(response.getContentAsString()).doesNotContain(rawToken);
+
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(rawToken.getBytes(StandardCharsets.UTF_8)));
+        var stored = refreshTokens.findByTokenHash(hash).orElseThrow();
+        assertThat(stored.getUser().getId()).isEqualTo(users.findByUserId(userId).orElseThrow().getId());
+        assertThat(stored.getFamilyId()).isNotNull();
+        assertThat(stored.getExpiresAt()).isBetween(beforeLogin.plus(ttl), afterLogin.plus(ttl));
+        assertThat(stored.getUsedAt()).isNull();
+        assertThat(stored.getRevokedAt()).isNull();
+        assertThat(refreshTokens.findByTokenHash(rawToken)).isEmpty();
     }
 
     @Test
