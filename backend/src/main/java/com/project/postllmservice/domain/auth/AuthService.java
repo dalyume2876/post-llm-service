@@ -1,7 +1,11 @@
 package com.project.postllmservice.domain.auth;
 
+import com.project.postllmservice.domain.auth.dto.LoginResult;
 import com.project.postllmservice.domain.auth.email.EmailVerificationService;
 import com.project.postllmservice.domain.auth.email.IncorrectEmailVerificationCodeException;
+import com.project.postllmservice.domain.auth.refresh.RefreshToken;
+import com.project.postllmservice.domain.auth.refresh.RefreshTokenService;
+import com.project.postllmservice.domain.auth.refresh.dto.RefreshTokenIssueResult;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,7 @@ public class AuthService {
     // PasswordEncoder 빈을 호출
     private final JwtTokenProvider jwtTokenProvider;
     private final EmailVerificationService emailVerificationService;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional (
             rollbackFor = Exception.class,
@@ -63,17 +68,22 @@ public class AuthService {
         );
     }
 
-    public AuthResponse.LoginDTO loginUser(AuthRequest.LoginDTO requestDTO) {
+    @Transactional
+    public LoginResult loginUser(AuthRequest.LoginDTO requestDTO) {
         // id검사
-        User user = userRepository.findByUserId(requestDTO.userId()).orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+        User user = userRepository.findByUserId(requestDTO.userId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
 
-        if (!passwordEncoder.matches(
-            requestDTO.password(), user.getPassword())) {
+        if (!passwordEncoder.matches(requestDTO.password(), user.getPassword())) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
 
-        String token = jwtTokenProvider.createAccessToken(user.getId(), user.getUserRole());
+        String accessToken = jwtTokenProvider.createAccessToken(
+                user.getId(),
+                user.getUserRole()
+        );
+        RefreshTokenIssueResult refreshToken = refreshTokenService.issue(user);
 
-        return new AuthResponse.LoginDTO(token);
+        return new LoginResult(accessToken, refreshToken);
     }
 }

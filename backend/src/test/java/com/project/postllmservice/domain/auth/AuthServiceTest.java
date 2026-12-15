@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.project.postllmservice.domain.auth.dto.AuthRequest;
 import com.project.postllmservice.domain.auth.email.EmailVerificationService;
+import com.project.postllmservice.domain.auth.refresh.RefreshTokenService;
+import com.project.postllmservice.domain.auth.refresh.dto.RefreshTokenIssueResult;
 import com.project.postllmservice.domain.user.User;
 import com.project.postllmservice.domain.user.UserRepository;
 import com.project.postllmservice.domain.user.UserRole;
@@ -29,6 +32,7 @@ class AuthServiceTest {
     @Mock private UserRepository users;
     @Mock private JwtTokenProvider tokens;
     @Mock private EmailVerificationService emailVerification;
+    @Mock private RefreshTokenService refreshTokens;
 
     // Real BCrypt; no database connection or real JWT issuance in these unit tests.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -36,7 +40,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(passwords, users, tokens, emailVerification);
+        service = new AuthService(passwords, users, tokens, emailVerification, refreshTokens);
     }
 
     private AuthRequest.SignUpDTO signUpRequest() {
@@ -111,9 +115,13 @@ class AuthServiceTest {
         admin.setUserRole(UserRole.ADMIN);
         when(users.findByUserId("tester")).thenReturn(Optional.of(admin));
         when(tokens.createAccessToken(7L, UserRole.ADMIN)).thenReturn("access-token");
+        var refreshToken = new RefreshTokenIssueResult("refresh-token", Instant.EPOCH);
+        when(refreshTokens.issue(admin)).thenReturn(refreshToken);
         var response = service.loginUser(new AuthRequest.LoginDTO("tester", "Pass123!"));
         assertThat(response.accessToken()).isEqualTo("access-token");
+        assertThat(response.refreshToken()).isEqualTo(refreshToken);
         verify(tokens).createAccessToken(7L, UserRole.ADMIN);
+        verify(refreshTokens).issue(admin);
         verify(users, never()).save(any());
     }
 
@@ -122,7 +130,7 @@ class AuthServiceTest {
     void loginRejectsMissingUser() {
         assertError(() -> service.loginUser(new AuthRequest.LoginDTO("missing", "Pass123!")),
             ErrorCode.INVALID_CREDENTIALS);
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(tokens, refreshTokens);
     }
 
     @Test
@@ -131,7 +139,7 @@ class AuthServiceTest {
         when(users.findByUserId("tester")).thenReturn(Optional.of(existingUser()));
         assertError(() -> service.loginUser(new AuthRequest.LoginDTO("tester", "Wrong123!")),
             ErrorCode.INVALID_CREDENTIALS);
-        verifyNoInteractions(tokens);
+        verifyNoInteractions(tokens, refreshTokens);
     }
 
     @Test
